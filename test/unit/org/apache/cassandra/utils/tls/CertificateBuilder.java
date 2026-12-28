@@ -121,6 +121,12 @@ public class CertificateBuilder
         return this;
     }
 
+    public CertificateBuilder addSanEmailName(String email)
+    {
+        subjectAlternativeNames.add(new GeneralName(GeneralName.rfc822Name, email));
+        return this;
+    }
+
     public CertificateBuilder clearSubjectAlternativeNames()
     {
         subjectAlternativeNames.clear();

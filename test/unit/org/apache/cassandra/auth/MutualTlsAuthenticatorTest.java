@@ -44,6 +44,7 @@ import org.apache.cassandra.net.MessagingService;
 import org.apache.cassandra.schema.SchemaConstants;
 import org.apache.cassandra.service.StorageService;
 import org.apache.cassandra.utils.MBeanWrapper;
+import org.apache.cassandra.utils.tls.CertificateBuilder;
 
 import static org.apache.cassandra.auth.AuthTestUtils.getMockInetAddress;
 import static org.apache.cassandra.auth.AuthTestUtils.initializeIdentityRolesTable;
@@ -109,6 +110,62 @@ public class MutualTlsAuthenticatorTest
         AuthenticatedUser authenticatedUser = saslNegotiator.getAuthenticatedUser();
         assertNotNull(authenticatedUser);
         assertEquals("readonly_user", authenticatedUser.getName());
+    }
+
+    @Test
+    public void testSubjectPatternIdentityResolvesToRole() throws Exception
+    {
+        Certificate certificate = new CertificateBuilder()
+                                  .subject("OU=users,OU=teknek,CN=server1")
+                                  .buildSelfSigned()
+                                  .certificate();
+        initializeIdentityRolesTable("server1");
+
+        Map<String, String> parameters = Map.of(
+                "validator_class_name", X509CertificateValidator.class.getName(),
+                "identity_source", "subject_dn",
+                "identity_pattern", "(?:^|,)CN=([^,]+)(?:,|$)");
+        MutualTlsAuthenticator authenticator = new MutualTlsAuthenticator(parameters);
+        authenticator.setup();
+
+        IAuthenticator.SaslNegotiator negotiator = authenticator.newSaslNegotiator(getMockInetAddress(),
+                                                                                    new Certificate[]{ certificate });
+        assertEquals("readonly_user", negotiator.getAuthenticatedUser().getName());
+    }
+
+    @Test
+    public void testDnsSanIdentityResolvesToRole() throws Exception
+    {
+        Certificate certificate = new CertificateBuilder()
+                                  .subject("CN=admin,DC=abc,DC=com")
+                                  .addSanDnsName("admin.example.com")
+                                  .buildSelfSigned()
+                                  .certificate();
+        assertSanIdentityResolvesToRole("san_dns", "admin.example.com", certificate);
+    }
+
+    @Test
+    public void testEmailSanIdentityResolvesToRole() throws Exception
+    {
+        Certificate certificate = new CertificateBuilder()
+                                  .subject("CN=John Doe,OU=People,DC=sun.com")
+                                  .addSanEmailName("john.doe@example.com")
+                                  .buildSelfSigned()
+                                  .certificate();
+        assertSanIdentityResolvesToRole("san_email", "john.doe@example.com", certificate);
+    }
+
+    private void assertSanIdentityResolvesToRole(String source, String identity, Certificate certificate) throws Exception
+    {
+        initializeIdentityRolesTable(identity);
+        MutualTlsAuthenticator authenticator = new MutualTlsAuthenticator(Map.of(
+                "validator_class_name", X509CertificateValidator.class.getName(),
+                "identity_source", source));
+        authenticator.setup();
+
+        IAuthenticator.SaslNegotiator negotiator = authenticator.newSaslNegotiator(getMockInetAddress(),
+                                                                                    new Certificate[]{ certificate });
+        assertEquals("readonly_user", negotiator.getAuthenticatedUser().getName());
     }
 
     @Test

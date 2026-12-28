@@ -100,7 +100,7 @@ public class MutualTlsAuthenticator implements IAuthenticator
             logger.error(message);
             throw new ConfigurationException(message);
         }
-        certificateValidator = ParameterizedClass.newInstance(new ParameterizedClass(certificateValidatorClassName),
+        certificateValidator = ParameterizedClass.newInstance(new ParameterizedClass(certificateValidatorClassName, parameters),
                                                               Arrays.asList("", AuthConfig.class.getPackage().getName()),
                                                               MutualTlsCertificateValidator.class);
 

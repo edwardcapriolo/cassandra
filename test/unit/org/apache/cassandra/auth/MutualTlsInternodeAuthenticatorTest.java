@@ -48,6 +48,7 @@ import static org.apache.cassandra.auth.AuthTestUtils.loadCertificateChain;
 import static org.apache.cassandra.auth.IInternodeAuthenticator.InternodeConnectionDirection.INBOUND;
 import static org.apache.cassandra.auth.IInternodeAuthenticator.InternodeConnectionDirection.OUTBOUND;
 import static org.apache.cassandra.config.CassandraRelevantProperties.CASSANDRA_CONFIG;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -162,6 +163,19 @@ public class MutualTlsInternodeAuthenticatorTest
         new MutualTlsInternodeAuthenticator(parameters);
     }
 
+    @Test
+    public void testValidatorReceivesConfiguredParameters()
+    {
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put(VALIDATOR_CLASS_NAME, ParameterCapturingValidator.class.getName());
+        parameters.put(TRUSTED_PEER_IDENTITIES, "identity");
+        parameters.put("identity_source", "subject_cn");
+
+        new MutualTlsInternodeAuthenticator(parameters);
+
+        assertEquals("subject_cn", ParameterCapturingValidator.parameters.get("identity_source"));
+    }
+
 
     @Test
     public void testNoIdentitiesInKeystore()
@@ -187,5 +201,27 @@ public class MutualTlsInternodeAuthenticatorTest
     Map<String, String> getParams()
     {
         return Collections.singletonMap(VALIDATOR_CLASS_NAME, getValidatorClass());
+    }
+
+    public static class ParameterCapturingValidator implements MutualTlsCertificateValidator
+    {
+        private static Map<String, String> parameters;
+
+        public ParameterCapturingValidator(Map<String, String> parameters)
+        {
+            ParameterCapturingValidator.parameters = new HashMap<>(parameters);
+        }
+
+        @Override
+        public boolean isValidCertificate(Certificate[] clientCertificateChain)
+        {
+            return true;
+        }
+
+        @Override
+        public String identity(Certificate[] clientCertificateChain)
+        {
+            return "identity";
+        }
     }
 }

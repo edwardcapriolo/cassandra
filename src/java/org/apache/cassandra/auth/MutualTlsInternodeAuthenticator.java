@@ -103,7 +103,7 @@ public class MutualTlsInternodeAuthenticator implements IInternodeAuthenticator
             throw new ConfigurationException(message);
         }
 
-        certificateValidator = ParameterizedClass.newInstance(new ParameterizedClass(certificateValidatorClassName),
+        certificateValidator = ParameterizedClass.newInstance(new ParameterizedClass(certificateValidatorClassName, parameters),
                                                               Arrays.asList("", AuthConfig.class.getPackage().getName()),
                                                               MutualTlsCertificateValidator.class);
         Config config = DatabaseDescriptor.getRawConfig();

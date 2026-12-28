@@ -206,6 +206,10 @@ authenticator:
 #  class_name: org.apache.cassandra.auth.MutualTlsAuthenticator
 #  parameters:
 #    validator_class_name: org.apache.cassandra.auth.SpiffeCertificateValidator
+#    identity_source: subject_dn
+#    identity_pattern: '(?:^|,)CN=([^,]+)(?:,|$)'
+# Built-in X509CertificateValidator identity_source values include subject_dn,
+# subject_cn, san_uri, san_dns, and san_email.
 
 # Authorization backend, implementing IAuthorizer; used to limit access/provide permissions
 # Out of the box, Cassandra provides org.apache.cassandra.auth.{AllowAllAuthorizer,

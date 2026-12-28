@@ -20,8 +20,42 @@ There is a default implementation of `MutualTlsCertificateValidator` with
 https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/[SPIFFE] as the identity
 of the certificates.This requires spiffe to be present in the SAN of the certificate.
 
-Instead of using `SPIFFE` based validator, a custom `CN` based validator that implements `MutualTlsCertificateValidator`
-could be configured by the operator if required.
+The built-in `X509CertificateValidator` supports common enterprise certificate
+identity layouts without requiring a custom Java validator. It can extract an
+identity from the Subject DN, a Subject CN, or URI, DNS, and email SAN values.
+An optional `identity_pattern` regular expression is applied to the selected
+field; the first capture group is used as the identity.
+
+For example, this certificate:
+
+[source, text]
+----
+Subject: CN=Jeff Smith,OU=Sales,DC=Fabrikam,DC=COM
+----
+
+can be configured as follows:
+
+[source, yaml]
+----
+authenticator:
+  class_name: org.apache.cassandra.auth.MutualTlsAuthenticator
+  parameters:
+    validator_class_name: org.apache.cassandra.auth.X509CertificateValidator
+    identity_source: subject_dn
+    identity_pattern: '(?:^|,)CN=([^,]+)(?:,|$)'
+----
+
+The extracted identity is `Jeff Smith`. The same validator parameters are
+available to `MutualTlsInternodeAuthenticator`.
+
+Other common directory-style Subjects include:
+
+[source, text]
+----
+CN=admin,DC=abc,DC=com
+CN=John Doe,CN=Users,DC=example,DC=com
+CN=John Doe,OU=People,DC=sun.com
+----
 
 == Configuring mTLS authenticator for client connections
 
@@ -37,6 +71,17 @@ Client certificates with the identities in this table will be trusted by C*.
 ----
 ADD IDENTITY 'spiffe://testdomain.com/testIdentifier/testValue' TO ROLE 'read_only_user'
 ----
+
+For the Subject example above, map the extracted identity to an existing role:
+
+[source, cql]
+----
+ADD IDENTITY 'Jeff Smith' TO ROLE 'read_only_user';
+----
+
+Certificate authentication does not create roles. The role and its inherited
+roles must already exist, and the authenticated identity must be present in
+`system_auth.identity_to_roles`.
 
 *STEP 2: Configure Cassandra.yaml with right properties*
 
